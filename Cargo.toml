@@ -24,7 +24,6 @@ push = ["reqwest", "libc", "protobuf"]
 
 [dependencies]
 cfg-if = "^1.0"
-fnv = "^1.0"
 lazy_static = "^1.4"
 libc = { version = "^0.2", optional = true }
 parking_lot = "^0.12"
@@ -37,6 +36,7 @@ thiserror = "^2.0"
 procfs = { version = "^0.17", optional = true, default-features = false }
 
 [dev-dependencies]
+fnv = "^1.0"
 criterion = "0.5"
 getopts = "^0.2"
 hyper = { version = "^1.6", features = ["http1", "server"] }

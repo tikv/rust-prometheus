@@ -146,6 +146,7 @@ mod encoder;
 mod errors;
 mod gauge;
 mod histogram;
+mod label_hash;
 mod metrics;
 mod nohash;
 mod pulling_gauge;

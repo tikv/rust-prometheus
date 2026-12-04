@@ -4,9 +4,8 @@
 use std::collections::{BTreeSet, HashMap};
 use std::hash::Hasher;
 
-use fnv::FnvHasher;
-
 use crate::errors::{Error, Result};
+use crate::label_hash::LabelHasher;
 use crate::metrics::SEPARATOR_BYTE;
 use crate::proto::LabelPair;
 
@@ -154,7 +153,7 @@ impl Desc {
             }
         }
 
-        let mut vh = FnvHasher::default();
+        let mut vh = LabelHasher::default();
         for val in &label_values {
             vh.write(val.as_bytes());
             vh.write_u8(SEPARATOR_BYTE);
@@ -164,7 +163,7 @@ impl Desc {
 
         // Now hash together (in this order) the help string and the sorted
         // label names.
-        let mut lh = FnvHasher::default();
+        let mut lh = LabelHasher::default();
         lh.write(desc.help.as_bytes());
         lh.write_u8(SEPARATOR_BYTE);
         for label_name in &label_names {
