@@ -5,11 +5,11 @@ use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher};
 use std::sync::Arc;
 
-use fnv::FnvHasher;
 use parking_lot::RwLock;
 
 use crate::desc::{Desc, Describer};
 use crate::errors::{Error, Result};
+use crate::label_hash::LabelHasher;
 use crate::metrics::{Collector, Metric};
 use crate::nohash::BuildNoHashHasher;
 use crate::proto::{MetricFamily, MetricType};
@@ -122,7 +122,7 @@ impl<T: MetricVecBuilder> MetricVecCore<T> {
             });
         }
 
-        let mut h = FnvHasher::default();
+        let mut h = LabelHasher::default();
         for val in vals {
             h.write(val.as_ref().as_bytes());
         }
@@ -141,7 +141,7 @@ impl<T: MetricVecBuilder> MetricVecCore<T> {
             });
         }
 
-        let mut h = FnvHasher::default();
+        let mut h = LabelHasher::default();
         for name in &self.desc.variable_labels {
             match labels.get(&name.as_ref()) {
                 Some(val) => h.write(val.as_ref().as_bytes()),
