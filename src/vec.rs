@@ -10,7 +10,7 @@ use parking_lot::RwLock;
 
 use crate::desc::{Desc, Describer};
 use crate::errors::{Error, Result};
-use crate::metrics::{Collector, Metric};
+use crate::metrics::{Collector, Metric, SEPARATOR_BYTE};
 use crate::nohash::BuildNoHashHasher;
 use crate::proto::{MetricFamily, MetricType};
 
@@ -125,6 +125,7 @@ impl<T: MetricVecBuilder> MetricVecCore<T> {
         let mut h = FnvHasher::default();
         for val in vals {
             h.write(val.as_ref().as_bytes());
+            h.write_u8(SEPARATOR_BYTE);
         }
 
         Ok(h.finish())
@@ -144,7 +145,10 @@ impl<T: MetricVecBuilder> MetricVecCore<T> {
         let mut h = FnvHasher::default();
         for name in &self.desc.variable_labels {
             match labels.get(&name.as_ref()) {
-                Some(val) => h.write(val.as_ref().as_bytes()),
+                Some(val) => {
+                    h.write(val.as_ref().as_bytes());
+                    h.write_u8(SEPARATOR_BYTE);
+                }
                 None => {
                     return Err(Error::Msg(format!(
                         "label name {} missing in label map",
@@ -362,7 +366,7 @@ mod tests {
 
     use crate::counter::CounterVec;
     use crate::gauge::GaugeVec;
-    use crate::metrics::{Metric, Opts};
+    use crate::metrics::{Collector, Metric, Opts};
 
     #[test]
     fn test_counter_vec_with_labels() {
@@ -584,5 +588,35 @@ mod tests {
         for lp in label_pairs.iter() {
             assert_eq!(lp.value(), labels[lp.name()]);
         }
+    }
+
+    #[test]
+    fn test_vec_label_values_with_shared_concatenation() {
+        // Label values whose concatenations are equal must still map to
+        // distinct children, e.g. ["ab", "c"] and ["a", "bc"].
+        let vec = CounterVec::new(
+            Opts::new("test_vec", "test counter vec help"),
+            &["l1", "l2"],
+        )
+        .unwrap();
+
+        vec.with_label_values(&["ab", "c"]).inc();
+        vec.with_label_values(&["a", "bc"]).inc_by(2.0);
+        vec.with_label_values(&["", "x"]).inc_by(3.0);
+        vec.with_label_values(&["x", ""]).inc_by(4.0);
+
+        assert_eq!(vec.with_label_values(&["ab", "c"]).get(), 1.0);
+        assert_eq!(vec.with_label_values(&["a", "bc"]).get(), 2.0);
+        assert_eq!(vec.with_label_values(&["", "x"]).get(), 3.0);
+        assert_eq!(vec.with_label_values(&["x", ""]).get(), 4.0);
+        assert_eq!(vec.collect()[0].get_metric().len(), 4);
+
+        let mut labels = HashMap::new();
+        labels.insert("l1", "a");
+        labels.insert("l2", "bc");
+        assert_eq!(vec.with(&labels).get(), 2.0);
+
+        assert!(vec.remove_label_values(&["ab", "c"]).is_ok());
+        assert_eq!(vec.with_label_values(&["a", "bc"]).get(), 2.0);
     }
 }
